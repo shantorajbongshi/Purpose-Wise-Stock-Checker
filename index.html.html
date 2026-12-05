@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AYESHA ABED FOUNDATION - Purpose-wise Stock Closing & Billing Analyzer</title>
+    <!-- SheetJS for reading legacy .xls & .xlsx files -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <!-- ExcelJS for generating styled, formatted .xlsx reports -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #2563eb;
+            --primary-dark: #172554;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --border: #e2e8f0;
+            --text: #1e293b;
+            --muted: #64748b;
+            --success: #16a34a;
+            --teal: #0f766e;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Header Styling */
+        header {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary-light));
+            color: white;
+            padding: 18px 28px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+        }
+        .header-brand h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: 0.8px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .header-brand p {
+            margin: 4px 0 0 0;
+            font-size: 13px;
+            opacity: 0.9;
+        }
+        .header-badge {
+            background: rgba(255, 255, 255, 0.15);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+        }
+        
+        .container {
+            max-width: 1820px;
+            width: 100%;
+            margin: 22px auto;
+            padding: 0 20px;
+            flex: 1;
+        }
+        
+        /* Upload Section (5 Files) */
+        .upload-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+        .upload-card {
+            background: var(--card);
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 13px 14px;
+            transition: 0.2s;
+        }
+        .upload-card.loaded { border-color: var(--success); border-style: solid; background: #f0fdf4; }
+        .upload-card h3 { margin: 0 0 8px 0; font-size: 14px; color: var(--text); }
+        .upload-card input[type="file"] { width: 100%; font-size: 12px; }
+        .status-text { font-size: 11.5px; color: var(--muted); margin-top: 7px; }
+        .loaded .status-text { color: var(--success); font-weight: 600; }
+
+        /* Main Dashboard Layout */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            gap: 20px;
+            align-items: start;
+        }
+        @media (max-width: 950px) {
+            .dashboard { grid-template-columns: 1fr; }
+        }
+
+        /* Slicer Panel */
+        .slicer-panel {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            position: sticky;
+            top: 20px;
+        }
+        .slicer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .slicer-header h3 { margin: 0; font-size: 16px; }
+        .slicer-actions button {
+            background: #e2e8f0;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-left: 4px;
+        }
+        .slicer-actions button:hover { background: #cbd5e1; }
+        
+        .search-box {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+        .slicer-list {
+            max-height: 480px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .slicer-item {
+            display: flex;
+            align-items: center;
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            user-select: none;
+            transition: 0.15s;
+        }
+        .slicer-item:hover { background: #f1f5f9; }
+        .slicer-item.active {
+            background: #eff6ff;
+            border-color: var(--primary-light);
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .slicer-item input { margin-right: 8px; accent-color: var(--primary-light); }
+
+        /* Report Panel */
+        .report-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 0;
+        }
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+            gap: 12px;
+        }
+        .kpi-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 16px;
+        }
+        .kpi-card.highlight { background: var(--primary); color: white; border: none; }
+        .kpi-card.order-kpi { background: var(--teal); color: white; border: none; }
+        .kpi-title { font-size: 11px; text-transform: uppercase; opacity: 0.85; margin-bottom: 6px; font-weight: 600; }
+        .kpi-val { font-size: 18px; font-weight: 700; }
+        .kpi-sub { font-size: 12px; margin-top: 4px; opacity: 0.92; }
+
+        .table-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+        }
+        .table-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .controls-group {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+        .tab-btn {
+            padding: 7px 14px;
+            border: 1px solid var(--border);
+            background: #f1f5f9;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .tab-btn.active {
+            background: var(--primary-light);
+            color: white;
+            border-color: var(--primary-light);
+        }
+        .table-search {
+            padding: 7px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+            width: 250px;
+        }
+        .btn-export {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 2px 4px rgba(22, 163, 74, 0.2);
+        }
+        .btn-export:hover { background: #15803d; }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 620px;
+            border: 1px solid var(--border);
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 12.5px; white-space: nowrap; }
+        th, td { padding: 8px 10px; border: 1px solid var(--border); text-align: right; }
+        th { background: #f1f5f9; font-weight: 600; text-align: center; position: sticky; top: 0; z-index: 2; }
+        thead tr:nth-child(2) th { top: 33px; }
+        
+        td.text-left, th.text-left { text-align: left; }
+        td.text-center, th.text-center { text-align: center; }
+        td.desc-col { white-space: normal; min-width: 210px; max-width: 300px; text-align: left; }
+        td.remarks-col { white-space: normal; min-width: 220px; max-width: 300px; text-align: center; font-weight: 500; color: #0f172a; }
+        td.bill-col { background: #f0fdfa; font-weight: 600; color: #0f766e; }
+        td.bal-col { background: #fff1f2; font-weight: 700; color: #be123c; }
+        
+        tr:hover td { background: #f8fafc; }
+        tfoot tr td { background: #e2e8f0; font-weight: 700; position: sticky; bottom: 0; z-index: 2; }
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            background: #e0e7ff;
+            color: #1e40af;
+        }
+
+        /* Footer Styling */
+        footer {
+            background: #0f172a;
+            color: #cbd5e1;
+            text-align: center;
+            padding: 14px 20px;
+            font-size: 13px;
+            margin-top: 32px;
+            border-top: 3px solid var(--primary-light);
+        }
+        footer strong {
+            color: #ffffff;
+            letter-spacing: 0.3px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="header-brand">
+        <h1>AYESHA ABED FOUNDATION</h1>
+        <p>📊 Purpose-wise Stock Closing, Order &amp; Billing Analyzer</p>
+    </div>
+    <div class="header-badge">WIP • Finish • Dhaka • Bill By Aarong (Finish &amp; Semi Finish)</div>
+</header>
+
+<div class="container">
+    <!-- File Upload Cards (5 Files) -->
+    <div class="upload-grid">
+        <div class="upload-card" id="card-wip">
+            <h3>(i) WIP Stock Report</h3>
+            <input type="file" id="file-wip" accept=".xls,.xlsx">
+            <div class="status-text" id="status-wip">ফাইল আপলোড করা হয়নি</div>
+        </div>
+        <div class="upload-card" id="card-finish">
+            <h3>(ii) Finish Store Stock Report</h3>
+            <input type="file" id="file-finish" accept=".xls,.xlsx">
+            <div class="status-text" id="status-finish">ফাইল আপলোড করা হয়নি</div>
+        </div>
+        <div class="upload-card" id="card-dhaka">
+            <h3>(iii) Dhaka Store Stock Report</h3>
+            <input type="file" id="file-dhaka" accept=".xls,.xlsx">
+            <div class="status-text" id="status-dhaka">ফাইল আপলোড করা হয়নি</div>
+        </div>
+        <div class="upload-card" id="card-bill-finish">
+            <h3>(iv) Bill By Aarong-Finish</h3>
+            <input type="file" id="file-bill-finish" accept=".xls,.xlsx">
+            <div class="status-text" id="status-bill-finish">ফাইল আপলোড করা হয়নি</div>
+        </div>
+        <div class="upload-card" id="card-bill-semi">
+            <h3>(v) Bill By Aarong-Semi Finish</h3>
+            <input type="file" id="file-bill-semi" accept=".xls,.xlsx">
+            <div class="status-text" id="status-bill-semi">ফাইল আপলোড করা হয়নি</div>
+        </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="dashboard">
+        <!-- Purpose Slicer -->
+        <div class="slicer-panel">
+            <div class="slicer-header">
+                <h3>Purpose Slicer</h3>
+                <div class="slicer-actions">
+                    <button onclick="selectAllPurposes(true)">All</button>
+                    <button onclick="selectAllPurposes(false)">Clear</button>
+                </div>
+            </div>
+            <input type="text" class="search-box" id="slicer-search" placeholder="Purpose খুঁজুন..." oninput="renderSlicer()">
+            <div class="slicer-list" id="slicer-list">
+                <div style="color: var(--muted); font-size: 13px; text-align: center; padding: 20px;">
+                    স্টক রিপোর্ট আপলোড করলে এখানে Purpose তালিকা দেখাবে
+                </div>
+            </div>
+        </div>
+
+        <!-- Report Output -->
+        <div class="report-panel">
+            <!-- Summary KPIs -->
+            <div class="kpi-grid">
+                <div class="kpi-card order-kpi">
+                    <div class="kpi-title">Order / Bill / Balance Qty</div>
+                    <div class="kpi-val" id="kpi-order-qty">0.00</div>
+                    <div class="kpi-sub">Bill: <span id="kpi-bill-qty">0.00</span> | Bal: <span id="kpi-bal-qty">0.00</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">WIP Stock Closing</div>
+                    <div class="kpi-val" id="kpi-wip-amt">0.00</div>
+                    <div class="kpi-sub">Qty: <span id="kpi-wip-qty">0.00</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Finish Store Closing</div>
+                    <div class="kpi-val" id="kpi-finish-amt">0.00</div>
+                    <div class="kpi-sub">Qty: <span id="kpi-finish-qty">0.00</span></div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Dhaka Store Closing</div>
+                    <div class="kpi-val" id="kpi-dhaka-amt">0.00</div>
+                    <div class="kpi-sub">Qty: <span id="kpi-dhaka-qty">0.00</span></div>
+                </div>
+                <div class="kpi-card highlight">
+                    <div class="kpi-title">Total Closing (Selected)</div>
+                    <div class="kpi-val" id="kpi-total-amt">0.00</div>
+                    <div class="kpi-sub">Total Qty: <span id="kpi-total-qty">0.00</span></div>
+                </div>
+            </div>
+
+            <!-- Table Card -->
+            <div class="table-card">
+                <div class="table-header">
+                    <div class="controls-group">
+                        <button class="tab-btn active" id="btn-tab-detail" onclick="switchTab('detail')">📋 Detailed Report (Order & Product)</button>
+                        <button class="tab-btn" id="btn-tab-summary" onclick="switchTab('summary')">📊 Purpose-wise Summary</button>
+                    </div>
+                    <div class="controls-group">
+                        <input type="text" class="table-search" id="table-search" placeholder="Order / Code / Desc / Status খুঁজুন..." oninput="updateReport()">
+                        <button class="btn-export" onclick="exportToStyledExcel()">📥 Export Styled Excel</button>
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+                    <table id="report-table">
+                        <thead id="table-head"></thead>
+                        <tbody id="table-body">
+                            <tr><td colspan="19" style="text-align: center; color: var(--muted); padding: 20px;">কোনো ডেটা নেই</td></tr>
+                        </tbody>
+                        <tfoot id="table-foot"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<footer>
+    &copy; <span id="copyright-year">2026</span> <strong>AYESHA ABED FOUNDATION</strong> | Developed &amp; Copyrights by <strong>Shanto Raj Bongshi</strong>. All Rights Reserved.
+</footer>
+
+<script>
+    document.getElementById('copyright-year').innerText = new Date().getFullYear();
+
+    const stockData = {
+        wip: [],
+        finish: [],
+        dhaka: [],
+        billFinish: [],
+        billSemi: []
+    };
+    let allPurposes = [];
+    let selectedPurposes = new Set();
+    let currentTab = 'detail';
+    let currentExportRows = [];
+
+    const fmt = (num) => Number(num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const fmtQtyClean = (num) => {
+        const n = Number(num || 0);
+        if (Number.isInteger(n)) return String(n);
+        return n.toFixed(2);
+    };
+
+    const getUnitSuffix = (unit) => {
+        if (!unit) return 'pcs';
+        const u = unit.toLowerCase().trim();
+        if (u === 'piece' || u === 'pcs') return 'pcs';
+        if (u === 'yardage' || u === 'yard' || u === 'yds') return 'yds';
+        return u;
+    };
+
+    const normalizeOrder = (ord) => String(ord || '').replace(/\([A-Z]\)$/i, '').trim();
+
+    document.getElementById('file-wip').addEventListener('change', (e) => handleFileUpload(e, 'wip', 'card-wip', 'status-wip'));
+    document.getElementById('file-finish').addEventListener('change', (e) => handleFileUpload(e, 'finish', 'card-finish', 'status-finish'));
+    document.getElementById('file-dhaka').addEventListener('change', (e) => handleFileUpload(e, 'dhaka', 'card-dhaka', 'status-dhaka'));
+    document.getElementById('file-bill-finish').addEventListener('change', (e) => handleFileUpload(e, 'billFinish', 'card-bill-finish', 'status-bill-finish'));
+    document.getElementById('file-bill-semi').addEventListener('change', (e) => handleFileUpload(e, 'billSemi', 'card-bill-semi', 'status-bill-semi'));
+
+    function switchTab(tab) {
+        currentTab = tab;
+        document.getElementById('btn-tab-detail').classList.toggle('active', tab === 'detail');
+        document.getElementById('btn-tab-summary').classList.toggle('active', tab === 'summary');
+        document.getElementById('table-search').style.display = tab === 'detail' ? 'inline-block' : 'none';
+        updateReport();
+    }
+
+    function handleFileUpload(event, type, cardId, statusId) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: null, raw: false });
+
+            if (type === 'wip') {
+                stockData.wip = parseWipRows(rows);
+            } else if (type === 'billFinish' || type === 'billSemi') {
+                stockData[type] = parseBillByAarongRows(rows);
+            } else {
+                stockData[type] = parseStoreRows(rows, type);
+            }
+
+            document.getElementById(cardId).classList.add('loaded');
+            document.getElementById(statusId).innerText = `✅ লোড হয়েছে (${stockData[type].length} আইটেম)`;
+
+            refreshPurposes();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    const parseNum = (val) => {
+        if (val === null || val === undefined || val === '') return 0;
+        const cleaned = String(val).replace(/,/g, '').trim();
+        return parseFloat(cleaned) || 0;
+    };
+
+    // Exact Parser for "Bill By Aarong-Finish.xls" & "Bill By Aarong-Semi Finish.xls"
+    // Col B (1): Product Code | Col F (5): Description | Col G (6): Order No / Purpose
+    // Col L (11): Size | Col T (19): Order Qty | Col AE (30): Bill Qty | Col AN (39): Balance Qty
+    function parseBillByAarongRows(rows) {
+        const records = [];
+        let curPurpose = '';
+        let curOrder = '';
+
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            if (!row) continue;
+
+            const c1 = row[1] ? String(row[1]).trim() : '';
+            const c6 = row[6] ? String(row[6]).trim() : '';
+
+            if (c1 === 'Purpose' && c6) {
+                curPurpose = c6;
+                continue;
+            }
+            if (c1 === 'Order No' && c6) {
+                curOrder = c6;
+                continue;
+            }
+
+            if (c1 && row[5] && !c1.includes('Total') && !c1.includes('Product Code') && c1 !== 'Line') {
+                const sizeVal = row[11] ? String(row[11]).trim() : '';
+                const orderQty = parseNum(row[19]);
+                const billQty = parseNum(row[30]);
+                const balanceQty = parseNum(row[39]);
+
+                records.push({
+                    purpose: curPurpose,
+                    orderNo: curOrder,
+                    cleanOrder: normalizeOrder(curOrder),
+                    productCode: c1,
+                    size: sizeVal,
+                    orderQty: orderQty,
+                    billQty: billQty,
+                    balanceQty: balanceQty
+                });
+            }
+        }
+        return records;
+    }
+
+    // Parser for Dhaka Store & Finish Store
+    function parseStoreRows(rows, storeType) {
+        const records = [];
+        let curArea = storeType === 'dhaka' ? 'DHAKA STORE' : 'CURRENT';
+        let curPurpose = 'Unspecified';
+
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            if (!row) continue;
+
+            const colD = row[3] ? String(row[3]).trim() : '';
+            const colH = row[7] ? String(row[7]).trim() : '';
+
+            if (colD === 'Area' && colH) {
+                curArea = colH;
+                continue;
+            }
+            if (colD === 'Purpose' && colH) {
+                curPurpose = colH;
+                continue;
+            }
+
+            const orderNo = row[2] ? String(row[2]).trim() : '';
+            const prodCode = row[5] ? String(row[5]).trim() : '';
+
+            if (orderNo && prodCode && !orderNo.includes('Order Number') && !orderNo.includes('Total')) {
+                const desc = row[9] ? String(row[9]).trim() : '';
+                const size = row[14] ? String(row[14]).trim() : '';
+                const unit = row[15] ? String(row[15]).trim() : '';
+                const closingQty = parseNum(row[46]);
+                const closingAmt = parseNum(row[47]);
+
+                records.push({
+                    purpose: curPurpose,
+                    area: curArea,
+                    orderNo: orderNo,
+                    productCode: prodCode,
+                    description: desc,
+                    size: size,
+                    unit: unit,
+                    set: '',
+                    qty: closingQty,
+                    amt: closingAmt
+                });
+            }
+        }
+        return records;
+    }
+
+    // Parser for WIP Stock
+    function parseWipRows(rows) {
+        const records = [];
+        let curSection = 'WIP';
+        let curEvent = 'Unspecified';
+        let curOrder = '';
+
+        for (let i = 0; i < rows.length; i++) {
+            const row = rows[i];
+            if (!row) continue;
+
+            const colC = row[2] ? String(row[2]).trim() : '';
+            const colE = row[4] ? String(row[4]).trim() : '';
+            const colF = row[5] ? String(row[5]).trim() : '';
+
+            if (colC === 'Section' && colF) {
+                curSection = colF;
+                continue;
+            }
+            if (colC === 'Event' && colF) {
+                curEvent = colF;
+                continue;
+            }
+            if (colC === 'Order' && colF) {
+                curOrder = colF;
+                continue;
+            }
+
+            if (colC && colE && colE !== ':' && !colC.includes('Product Code') && !colC.includes('Total')) {
+                const size = row[8] ? String(row[8]).trim() : '';
+                const unit = row[9] ? String(row[9]).trim() : '';
+                const setVal = row[10] !== null && row[10] !== undefined ? String(row[10]).trim() : '';
+                const closingQty = parseNum(row[34]);
+                const closingAmt = parseNum(row[35]);
+
+                records.push({
+                    purpose: curEvent,
+                    area: curSection,
+                    orderNo: curOrder,
+                    productCode: colC,
+                    description: colE,
+                    size: size,
+                    unit: unit,
+                    set: setVal,
+                    qty: closingQty,
+                    amt: closingAmt
+                });
+            }
+        }
+        return records;
+    }
+
+    function refreshPurposes() {
+        const purposeSet = new Set();
+        [...stockData.wip, ...stockData.finish, ...stockData.dhaka].forEach(item => {
+            if (item.purpose) purposeSet.add(item.purpose);
+        });
+
+        const isFirstLoad = allPurposes.length === 0;
+        allPurposes = Array.from(purposeSet).sort((a, b) => a.localeCompare(b));
+
+        if (isFirstLoad) {
+            selectedPurposes = new Set(allPurposes);
+        } else {
+            allPurposes.forEach(p => selectedPurposes.add(p));
+        }
+
+        renderSlicer();
+        updateReport();
+    }
+
+    function renderSlicer() {
+        const container = document.getElementById('slicer-list');
+        const search = document.getElementById('slicer-search').value.toLowerCase();
+        container.innerHTML = '';
+
+        const filtered = allPurposes.filter(p => p.toLowerCase().includes(search));
+
+        if (filtered.length === 0) {
+            container.innerHTML = '<div style="color: var(--muted); font-size: 13px; text-align: center; padding: 10px;">কোনো Purpose পাওয়া যায়নি</div>';
+            return;
+        }
+
+        filtered.forEach(purpose => {
+            const isChecked = selectedPurposes.has(purpose);
+            const label = document.createElement('label');
+            label.className = `slicer-item ${isChecked ? 'active' : ''}`;
+            label.innerHTML = `
+                <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="togglePurpose('${purpose.replace(/'/g, "\\'")}')">
+                <span>${purpose}</span>
+            `;
+            container.appendChild(label);
+        });
+    }
+
+    function togglePurpose(purpose) {
+        if (selectedPurposes.has(purpose)) {
+            selectedPurposes.delete(purpose);
+        } else {
+            selectedPurposes.add(purpose);
+        }
+        renderSlicer();
+        updateReport();
+    }
+
+    function selectAllPurposes(selectAll) {
+        if (selectAll) {
+            selectedPurposes = new Set(allPurposes);
+        } else {
+            selectedPurposes.clear();
+        }
+        renderSlicer();
+        updateReport();
+    }
+
+    // Build combined lookup maps from both Bill By Aarong-Finish & Semi Finish
+    function buildBillOrderLookup() {
+        const exactKeyMap = {};     // cleanOrder||productCode||size -> { orderQty, billQty, balanceQty }
+        const orderProdMap = {};    // cleanOrder||productCode -> { orderQty, billQty, balanceQty }
+        const orderOnlyMap = {};    // cleanOrder -> { orderQty, billQty, balanceQty }
+
+        const allBills = [...stockData.billFinish, ...stockData.billSemi];
+
+        allBills.forEach(b => {
+            const kExact = `${b.cleanOrder}||${b.productCode}||${b.size}`;
+            const kOrdProd = `${b.cleanOrder}||${b.productCode}`;
+            const kOrd = b.cleanOrder;
+
+            if (!exactKeyMap[kExact]) exactKeyMap[kExact] = { orderQty: 0, billQty: 0, balanceQty: 0 };
+            exactKeyMap[kExact].orderQty += b.orderQty;
+            exactKeyMap[kExact].billQty += b.billQty;
+            exactKeyMap[kExact].balanceQty += b.balanceQty;
+
+            if (!orderProdMap[kOrdProd]) orderProdMap[kOrdProd] = { orderQty: 0, billQty: 0, balanceQty: 0 };
+            orderProdMap[kOrdProd].orderQty += b.orderQty;
+            orderProdMap[kOrdProd].billQty += b.billQty;
+            orderProdMap[kOrdProd].balanceQty += b.balanceQty;
+
+            if (!orderOnlyMap[kOrd]) orderOnlyMap[kOrd] = { orderQty: 0, billQty: 0, balanceQty: 0 };
+            orderOnlyMap[kOrd].orderQty += b.orderQty;
+            orderOnlyMap[kOrd].billQty += b.billQty;
+            orderOnlyMap[kOrd].balanceQty += b.balanceQty;
+        });
+
+        return { exactKeyMap, orderProdMap, orderOnlyMap };
+    }
+
+    function updateReport() {
+        const searchTerm = document.getElementById('table-search').value.toLowerCase().trim();
+        const thead = document.getElementById('table-head');
+        const tbody = document.getElementById('table-body');
+        const tfoot = document.getElementById('table-foot');
+
+        const billLookup = buildBillOrderLookup();
+
+        let totOrderQ = 0, totBillQ = 0, totBalQ = 0;
+        let totWipQ = 0, totWipA = 0, totFinQ = 0, totFinA = 0, totDhkQ = 0, totDhkA = 0;
+
+        const detailMap = {};
+        const addDetailItem = (list, storeKey) => {
+            list.forEach(item => {
+                if (!selectedPurposes.has(item.purpose)) return;
+
+                const cleanOrder = normalizeOrder(item.orderNo);
+                const key = `${item.purpose}||${cleanOrder}||${item.productCode}||${item.size}`;
+
+                if (!detailMap[key]) {
+                    const kExact = `${cleanOrder}||${item.productCode}||${item.size}`;
+                    const kOrdProd = `${cleanOrder}||${item.productCode}`;
+                    let matchedBill = { orderQty: 0, billQty: 0, balanceQty: 0 };
+
+                    if (billLookup.exactKeyMap[kExact] !== undefined) {
+                        matchedBill = billLookup.exactKeyMap[kExact];
+                    } else if (billLookup.orderProdMap[kOrdProd] !== undefined) {
+                        matchedBill = billLookup.orderProdMap[kOrdProd];
+                    } else if (billLookup.orderOnlyMap[cleanOrder] !== undefined) {
+                        matchedBill = billLookup.orderOnlyMap[cleanOrder];
+                    }
+
+                    detailMap[key] = {
+                        purpose: item.purpose,
+                        orderNo: item.orderNo,
+                        cleanOrder: cleanOrder,
+                        productCode: item.productCode,
+                        description: item.description,
+                        size: item.size,
+                        unit: item.unit,
+                        set: item.set,
+                        orderQty: matchedBill.orderQty,
+                        billQty: matchedBill.billQty,
+                        balanceQty: matchedBill.balanceQty,
+                        wipQty: 0, wipAmt: 0,
+                        finishQty: 0, finishAmt: 0,
+                        dhakaQty: 0, dhakaAmt: 0,
+                        statusMap: {}
+                    };
+                } else {
+                    if (!detailMap[key].set && item.set) detailMap[key].set = item.set;
+                    if (!detailMap[key].description && item.description) detailMap[key].description = item.description;
+                    if (!detailMap[key].unit && item.unit) detailMap[key].unit = item.unit;
+                }
+
+                detailMap[key][`${storeKey}Qty`] += item.qty;
+                detailMap[key][`${storeKey}Amt`] += item.amt;
+
+                if (item.qty > 0) {
+                    let statusLabel = '';
+                    if (storeKey === 'wip') {
+                        statusLabel = item.area || 'WIP';
+                    } else if (storeKey === 'finish') {
+                        statusLabel = `Finish Store (${item.area || 'CURRENT'})`;
+                    } else if (storeKey === 'dhaka') {
+                        statusLabel = `Finish Store (${item.area || 'DHAKA STORE'})`;
+                    }
+
+                    if (!detailMap[key].statusMap[statusLabel]) {
+                        detailMap[key].statusMap[statusLabel] = { qty: 0, unit: item.unit || detailMap[key].unit };
+                    }
+                    detailMap[key].statusMap[statusLabel].qty += item.qty;
+                }
+            });
+        };
+
+        addDetailItem(stockData.wip, 'wip');
+        addDetailItem(stockData.finish, 'finish');
+        addDetailItem(stockData.dhaka, 'dhaka');
+
+        let allDetailRows = Object.values(detailMap).map(r => {
+            const statusParts = Object.entries(r.statusMap).map(([label, info]) => {
+                const suffix = getUnitSuffix(info.unit || r.unit);
+                return `${label} ${fmtQtyClean(info.qty)}${suffix}`;
+            });
+            r.presentStatus = statusParts.join(', ');
+            return r;
+        });
+
+        if (currentTab === 'detail') {
+            thead.innerHTML = `
+                <tr>
+                    <th rowspan="2" class="text-left">Purpose / Event</th>
+                    <th rowspan="2" class="text-left">Order Number</th>
+                    <th rowspan="2" class="text-left">Product Code</th>
+                    <th rowspan="2" class="text-left">Description</th>
+                    <th rowspan="2" class="text-center">Size</th>
+                    <th rowspan="2" class="text-center">Unit</th>
+                    <th rowspan="2" class="text-center">Set</th>
+                    <th colspan="3" style="background:#0f766e; color:#fff;">Bill By Aarong Status</th>
+                    <th colspan="2">WIP Stock</th>
+                    <th colspan="2">Finish Store</th>
+                    <th colspan="2">Dhaka Store</th>
+                    <th colspan="2">Grand Total</th>
+                    <th style="background:#334155; color:#fff;">Remarks</th>
+                </tr>
+                <tr>
+                    <th style="background:#0f766e; color:#fff;">Order Qty</th>
+                    <th style="background:#0f766e; color:#fff;">Bill Qty</th>
+                    <th style="background:#be123c; color:#fff;">Balance Qty</th>
+                    <th>Closing Qty</th>
+                    <th>Closing Amt</th>
+                    <th>Closing Qty</th>
+                    <th>Closing Amt</th>
+                    <th>Closing Qty</th>
+                    <th>Closing Amt</th>
+                    <th>Total Qty</th>
+                    <th>Total Amt</th>
+                    <th style="background:#334155; color:#fff;">Present Status</th>
+                </tr>
+            `;
+
+            let rows = allDetailRows;
+            if (searchTerm) {
+                rows = rows.filter(r =>
+                    r.orderNo.toLowerCase().includes(searchTerm) ||
+                    r.productCode.toLowerCase().includes(searchTerm) ||
+                    r.description.toLowerCase().includes(searchTerm) ||
+                    r.purpose.toLowerCase().includes(searchTerm) ||
+                    r.presentStatus.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            rows.sort((a, b) =>
+                a.purpose.localeCompare(b.purpose) ||
+                a.orderNo.localeCompare(b.orderNo) ||
+                a.productCode.localeCompare(b.productCode)
+            );
+            currentExportRows = rows;
+
+            tbody.innerHTML = '';
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="19" style="text-align: center; color: var(--muted); padding: 20px;">স্লাইসার থেকে Purpose সিলেক্ট করুন অথবা সার্চ পরিবর্তন করুন</td></tr>';
+                tfoot.innerHTML = '';
+            } else {
+                rows.forEach(r => {
+                    const rowTotQ = r.wipQty + r.finishQty + r.dhakaQty;
+                    const rowTotA = r.wipAmt + r.finishAmt + r.dhakaAmt;
+
+                    totOrderQ += r.orderQty;
+                    totBillQ += r.billQty;
+                    totBalQ += r.balanceQty;
+                    totWipQ += r.wipQty; totWipA += r.wipAmt;
+                    totFinQ += r.finishQty; totFinA += r.finishAmt;
+                    totDhkQ += r.dhakaQty; totDhkA += r.dhakaAmt;
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="text-left"><span class="badge">${r.purpose}</span></td>
+                        <td class="text-left"><strong>${r.orderNo}</strong></td>
+                        <td class="text-left">${r.productCode}</td>
+                        <td class="desc-col">${r.description}</td>
+                        <td class="text-center">${r.size || '-'}</td>
+                        <td class="text-center">${r.unit || '-'}</td>
+                        <td class="text-center">${r.set || '-'}</td>
+                        <td class="bill-col">${r.orderQty ? fmt(r.orderQty) : '-'}</td>
+                        <td class="bill-col">${r.billQty ? fmt(r.billQty) : '-'}</td>
+                        <td class="bal-col">${r.balanceQty ? fmt(r.balanceQty) : '0.00'}</td>
+                        <td>${r.wipQty ? fmt(r.wipQty) : '-'}</td>
+                        <td>${r.wipAmt ? fmt(r.wipAmt) : '-'}</td>
+                        <td>${r.finishQty ? fmt(r.finishQty) : '-'}</td>
+                        <td>${r.finishAmt ? fmt(r.finishAmt) : '-'}</td>
+                        <td>${r.dhakaQty ? fmt(r.dhakaQty) : '-'}</td>
+                        <td>${r.dhakaAmt ? fmt(r.dhakaAmt) : '-'}</td>
+                        <td><strong>${fmt(rowTotQ)}</strong></td>
+                        <td><strong>${fmt(rowTotA)}</strong></td>
+                        <td class="remarks-col">${r.presentStatus || '-'}</td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                tfoot.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="text-left">Grand Total (${rows.length} Items)</td>
+                        <td style="color:#0f766e;">${fmt(totOrderQ)}</td>
+                        <td style="color:#0f766e;">${fmt(totBillQ)}</td>
+                        <td style="color:#be123c;">${fmt(totBalQ)}</td>
+                        <td>${fmt(totWipQ)}</td>
+                        <td>${fmt(totWipA)}</td>
+                        <td>${fmt(totFinQ)}</td>
+                        <td>${fmt(totFinA)}</td>
+                        <td>${fmt(totDhkQ)}</td>
+                        <td>${fmt(totDhkA)}</td>
+                        <td>${fmt(totWipQ + totFinQ + totDhkQ)}</td>
+                        <td>${fmt(totWipA + totFinA + totDhkA)}</td>
+                        <td></td>
+                    </tr>
+                `;
+            }
+
+        } else {
+            // Purpose-wise Summary Tab
+            thead.innerHTML = `
+                <tr>
+                    <th rowspan="2" class="text-left">Purpose / Event</th>
+                    <th colspan="3" style="background:#0f766e; color:#fff;">Bill By Aarong Status</th>
+                    <th colspan="2">WIP Stock</th>
+                    <th colspan="2">Finish Store</th>
+                    <th colspan="2">Dhaka Store</th>
+                    <th colspan="2">Grand Total</th>
+                </tr>
+                <tr>
+                    <th style="background:#0f766e; color:#fff;">Order Qty</th>
+                    <th style="background:#0f766e; color:#fff;">Bill Qty</th>
+                    <th style="background:#be123c; color:#fff;">Balance Qty</th>
+                    <th>Closing Qty</th>
+                    <th>Closing Amt</th>
+                    <th>Closing Qty</th>
+                    <th>Closing Amt</th>
+                    <th>Closing Qty</th>
+                    <th>Closing Amt</th>
+                    <th>Total Qty</th>
+                    <th>Total Amt</th>
+                </tr>
+            `;
+
+            const sumMap = {};
+            allDetailRows.forEach(item => {
+                if (!sumMap[item.purpose]) {
+                    sumMap[item.purpose] = {
+                        purpose: item.purpose,
+                        orderQty: 0,
+                        billQty: 0,
+                        balanceQty: 0,
+                        wipQty: 0, wipAmt: 0,
+                        finishQty: 0, finishAmt: 0,
+                        dhakaQty: 0, dhakaAmt: 0
+                    };
+                }
+                sumMap[item.purpose].orderQty += item.orderQty;
+                sumMap[item.purpose].billQty += item.billQty;
+                sumMap[item.purpose].balanceQty += item.balanceQty;
+                sumMap[item.purpose].wipQty += item.wipQty;
+                sumMap[item.purpose].wipAmt += item.wipAmt;
+                sumMap[item.purpose].finishQty += item.finishQty;
+                sumMap[item.purpose].finishAmt += item.finishAmt;
+                sumMap[item.purpose].dhakaQty += item.dhakaQty;
+                sumMap[item.purpose].dhakaAmt += item.dhakaAmt;
+            });
+
+            const rows = Object.values(sumMap).sort((a, b) => a.purpose.localeCompare(b.purpose));
+            currentExportRows = rows;
+
+            tbody.innerHTML = '';
+            if (rows.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="12" style="text-align: center; color: var(--muted); padding: 20px;">স্লাইসার থেকে অন্তত একটি Purpose সিলেক্ট করুন</td></tr>';
+                tfoot.innerHTML = '';
+            } else {
+                rows.forEach(r => {
+                    const rowTotQ = r.wipQty + r.finishQty + r.dhakaQty;
+                    const rowTotA = r.wipAmt + r.finishAmt + r.dhakaAmt;
+
+                    totOrderQ += r.orderQty;
+                    totBillQ += r.billQty;
+                    totBalQ += r.balanceQty;
+                    totWipQ += r.wipQty; totWipA += r.wipAmt;
+                    totFinQ += r.finishQty; totFinA += r.finishAmt;
+                    totDhkQ += r.dhakaQty; totDhkA += r.dhakaAmt;
+
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td class="text-left"><strong>${r.purpose}</strong></td>
+                        <td class="bill-col">${r.orderQty ? fmt(r.orderQty) : '-'}</td>
+                        <td class="bill-col">${r.billQty ? fmt(r.billQty) : '-'}</td>
+                        <td class="bal-col">${r.balanceQty ? fmt(r.balanceQty) : '0.00'}</td>
+                        <td>${fmt(r.wipQty)}</td>
+                        <td>${fmt(r.wipAmt)}</td>
+                        <td>${fmt(r.finishQty)}</td>
+                        <td>${fmt(r.finishAmt)}</td>
+                        <td>${fmt(r.dhakaQty)}</td>
+                        <td>${fmt(r.dhakaAmt)}</td>
+                        <td><strong>${fmt(rowTotQ)}</strong></td>
+                        <td><strong>${fmt(rowTotA)}</strong></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+                tfoot.innerHTML = `
+                    <tr>
+                        <td class="text-left">Grand Total</td>
+                        <td style="color:#0f766e;">${fmt(totOrderQ)}</td>
+                        <td style="color:#0f766e;">${fmt(totBillQ)}</td>
+                        <td style="color:#be123c;">${fmt(totBalQ)}</td>
+                        <td>${fmt(totWipQ)}</td>
+                        <td>${fmt(totWipA)}</td>
+                        <td>${fmt(totFinQ)}</td>
+                        <td>${fmt(totFinA)}</td>
+                        <td>${fmt(totDhkQ)}</td>
+                        <td>${fmt(totDhkA)}</td>
+                        <td>${fmt(totWipQ + totFinQ + totDhkQ)}</td>
+                        <td>${fmt(totWipA + totFinA + totDhkA)}</td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Update KPI Cards
+        document.getElementById('kpi-order-qty').innerText = fmt(totOrderQ);
+        document.getElementById('kpi-bill-qty').innerText = fmt(totBillQ);
+        document.getElementById('kpi-bal-qty').innerText = fmt(totBalQ);
+        document.getElementById('kpi-wip-qty').innerText = fmt(totWipQ);
+        document.getElementById('kpi-wip-amt').innerText = fmt(totWipA);
+        document.getElementById('kpi-finish-qty').innerText = fmt(totFinQ);
+        document.getElementById('kpi-finish-amt').innerText = fmt(totFinA);
+        document.getElementById('kpi-dhaka-qty').innerText = fmt(totDhkQ);
+        document.getElementById('kpi-dhaka-amt').innerText = fmt(totDhkA);
+        document.getElementById('kpi-total-qty').innerText = fmt(totWipQ + totFinQ + totDhkQ);
+        document.getElementById('kpi-total-amt').innerText = fmt(totWipA + totFinA + totDhkA);
+    }
+
+    // Styled Excel Export with Order Qty, Bill Qty, Balance Qty, Text Format & Remarks | Present Status
+    async function exportToStyledExcel() {
+        if (currentExportRows.length === 0) {
+            alert('এক্সপোর্ট করার জন্য কোনো ডেটা নেই!');
+            return;
+        }
+
+        const workbook = new ExcelJS.Workbook();
+        workbook.creator = 'Shanto Raj Bongshi - AYESHA ABED FOUNDATION';
+        workbook.created = new Date();
+
+        const isDetail = currentTab === 'detail';
+        const sheetName = isDetail ? 'Detailed Closing Report' : 'Purpose Summary';
+        const ws = workbook.addWorksheet(sheetName, {
+            views: [{ state: 'frozen', ySplit: 6 }]
+        });
+
+        const lastColLetter = isDetail ? 'S' : 'L';
+
+        // Row 1: Organization Header
+        ws.mergeCells(`A1:${lastColLetter}1`);
+        const orgCell = ws.getCell('A1');
+        orgCell.value = 'AYESHA ABED FOUNDATION';
+        orgCell.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+        orgCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF172554' } };
+        orgCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        ws.getRow(1).height = 30;
+
+        // Row 2: Report Title
+        ws.mergeCells(`A2:${lastColLetter}2`);
+        const titleCell = ws.getCell('A2');
+        titleCell.value = isDetail 
+            ? 'PURPOSE-WISE DETAILED CLOSING STOCK, ORDER & BILLING REPORT' 
+            : 'PURPOSE-WISE CLOSING STOCK, ORDER & BILLING SUMMARY REPORT';
+        titleCell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+        titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+        titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        ws.getRow(2).height = 24;
+
+        // Row 3: Metadata Row
+        ws.mergeCells(`A3:${lastColLetter}3`);
+        const subCell = ws.getCell('A3');
+        const nowStr = new Date().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+        subCell.value = `Generated On: ${nowStr}   |   Selected Purposes: ${selectedPurposes.size} of ${allPurposes.length}   |   Total Records: ${currentExportRows.length}`;
+        subCell.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF334155' } };
+        subCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+        subCell.alignment = { vertical: 'middle', horizontal: 'center' };
+        ws.getRow(3).height = 20;
+
+        ws.addRow([]);
+        ws.getRow(4).height = 8;
+
+        const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+        };
+
+        const colors = {
+            info: 'FF334155',
+            order: 'FF0F766E',   // Teal for Order & Bill Qty
+            balance: 'FFBE123C', // Crimson for Balance Qty
+            wip: 'FF1D4ED8',
+            finish: 'FF15803D',
+            dhaka: 'FF6D28D9',
+            total: 'FFB45309',
+            remarks: 'FF334155'
+        };
+
+        if (isDetail) {
+            ws.columns = [
+                { key: 'purpose', width: 22 },
+                { key: 'orderNo', width: 18, style: { numFmt: '@' } },
+                { key: 'productCode', width: 18, style: { numFmt: '@' } },
+                { key: 'description', width: 38 },
+                { key: 'size', width: 12, style: { numFmt: '@' } },
+                { key: 'unit', width: 11 },
+                { key: 'set', width: 10, style: { numFmt: '@' } },
+                { key: 'orderQty', width: 14 },
+                { key: 'billQty', width: 14 },
+                { key: 'balanceQty', width: 14 },
+                { key: 'wipQty', width: 14 },
+                { key: 'wipAmt', width: 17 },
+                { key: 'finishQty', width: 14 },
+                { key: 'finishAmt', width: 17 },
+                { key: 'dhakaQty', width: 14 },
+                { key: 'dhakaAmt', width: 17 },
+                { key: 'totQty', width: 15 },
+                { key: 'totAmt', width: 18 },
+                { key: 'presentStatus', width: 34, style: { numFmt: '@' } }
+            ];
+
+            const r5 = ws.getRow(5);
+            r5.values = [
+                'Purpose / Event', 'Order Number', 'Product Code', 'Description', 'Size', 'Unit', 'Set',
+                'Bill By Aarong Status', '', '',
+                'WIP Stock', '', 'Finish Store', '', 'Dhaka Store', '', 'Grand Total', '', 'Remarks'
+            ];
+            r5.height = 26;
+
+            ['A', 'B', 'C', 'D', 'E', 'F', 'G'].forEach(col => ws.mergeCells(`${col}5:${col}6`));
+            ws.mergeCells('H5:J5');
+            ws.mergeCells('K5:L5');
+            ws.mergeCells('M5:N5');
+            ws.mergeCells('O5:P5');
+            ws.mergeCells('Q5:R5');
+
+            const r6 = ws.getRow(6);
+            r6.values = [
+                '', '', '', '', '', '', '',
+                'Order Qty', 'Bill Qty', 'Balance Qty',
+                'Closing Qty', 'Closing Amt',
+                'Closing Qty', 'Closing Amt',
+                'Closing Qty', 'Closing Amt',
+                'Total Qty', 'Total Amt',
+                'Present Status'
+            ];
+            r6.height = 22;
+
+            for (let c = 1; c <= 19; c++) {
+                let bg = colors.info;
+                if (c >= 8 && c <= 9) bg = colors.order;
+                else if (c === 10) bg = colors.balance;
+                else if (c >= 11 && c <= 12) bg = colors.wip;
+                else if (c >= 13 && c <= 14) bg = colors.finish;
+                else if (c >= 15 && c <= 16) bg = colors.dhaka;
+                else if (c >= 17 && c <= 18) bg = colors.total;
+                else if (c === 19) bg = colors.remarks;
+
+                [r5.getCell(c), r6.getCell(c)].forEach(cell => {
+                    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+                    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                    cell.border = thinBorder;
+                });
+            }
+            // Keep group banner H5:J5 teal
+            r5.getCell(10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors.order } };
+
+            let totOrderQ = 0, totBillQ = 0, totBalQ = 0;
+            let totWipQ = 0, totWipA = 0, totFinQ = 0, totFinA = 0, totDhkQ = 0, totDhkA = 0;
+
+            currentExportRows.forEach((r, idx) => {
+                const rowTotQ = r.wipQty + r.finishQty + r.dhakaQty;
+                const rowTotA = r.wipAmt + r.finishAmt + r.dhakaAmt;
+
+                totOrderQ += r.orderQty;
+                totBillQ += r.billQty;
+                totBalQ += r.balanceQty;
+                totWipQ += r.wipQty; totWipA += r.wipAmt;
+                totFinQ += r.finishQty; totFinA += r.finishAmt;
+                totDhkQ += r.dhakaQty; totDhkA += r.dhakaAmt;
+
+                const dataRow = ws.addRow([
+                    String(r.purpose || ''),
+                    String(r.orderNo || ''),
+                    String(r.productCode || ''),
+                    String(r.description || ''),
+                    String(r.size || ''),
+                    String(r.unit || ''),
+                    String(r.set || ''),
+                    r.orderQty,
+                    r.billQty,
+                    r.balanceQty,
+                    r.wipQty,
+                    r.wipAmt,
+                    r.finishQty,
+                    r.finishAmt,
+                    r.dhakaQty,
+                    r.dhakaAmt,
+                    rowTotQ,
+                    rowTotA,
+                    String(r.presentStatus || '')
+                ]);
+
+                dataRow.height = 22;
+                const isEven = idx % 2 === 1;
+
+                dataRow.eachCell((cell, colNumber) => {
+                    cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF1E293B' } };
+                    cell.border = thinBorder;
+                    if (isEven) {
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+                    }
+
+                    if (colNumber === 2 || colNumber === 3) {
+                        cell.numFmt = '@';
+                        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                        if (colNumber === 2) cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+                    } else if (colNumber === 1 || colNumber === 4) {
+                        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                    } else if (colNumber >= 5 && colNumber <= 7) {
+                        cell.numFmt = '@';
+                        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                    } else if (colNumber === 8 || colNumber === 9) {
+                        cell.numFmt = '#,##0.00';
+                        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F766E' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDFA' } };
+                    } else if (colNumber === 10) {
+                        cell.numFmt = '#,##0.00';
+                        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFBE123C' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+                    } else if (colNumber === 19) {
+                        cell.numFmt = '@';
+                        cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                        cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF0F172A' } };
+                    } else {
+                        cell.numFmt = '#,##0.00';
+                        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                        if (colNumber >= 17 && colNumber <= 18) {
+                            cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+                        }
+                    }
+                });
+            });
+
+            const totalRow = ws.addRow([
+                `Grand Total (${currentExportRows.length} Items)`, '', '', '', '', '', '',
+                totOrderQ, totBillQ, totBalQ,
+                totWipQ, totWipA, totFinQ, totFinA, totDhkQ, totDhkA,
+                totWipQ + totFinQ + totDhkQ,
+                totWipA + totFinA + totDhkA,
+                ''
+            ]);
+            totalRow.height = 24;
+            ws.mergeCells(`A${totalRow.number}:G${totalRow.number}`);
+
+            totalRow.eachCell((cell, colNumber) => {
+                cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } };
+                cell.border = {
+                    top: { style: 'medium', color: { argb: 'FF475569' } },
+                    bottom: { style: 'double', color: { argb: 'FF475569' } },
+                    left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                    right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+                };
+                if (colNumber <= 7) {
+                    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                } else if (colNumber === 19) {
+                    cell.alignment = { vertical: 'middle', horizontal: 'center' };
+                } else {
+                    cell.numFmt = '#,##0.00';
+                    cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                }
+            });
+
+        } else {
+            // Summary Mode Excel Export
+            ws.columns = [
+                { key: 'purpose', width: 28 },
+                { key: 'orderQty', width: 15 },
+                { key: 'billQty', width: 15 },
+                { key: 'balanceQty', width: 15 },
+                { key: 'wipQty', width: 15 },
+                { key: 'wipAmt', width: 18 },
+                { key: 'finishQty', width: 15 },
+                { key: 'finishAmt', width: 18 },
+                { key: 'dhakaQty', width: 15 },
+                { key: 'dhakaAmt', width: 18 },
+                { key: 'totQty', width: 16 },
+                { key: 'totAmt', width: 20 }
+            ];
+
+            const r5 = ws.getRow(5);
+            r5.values = ['Purpose / Event', 'Bill By Aarong Status', '', '', 'WIP Stock', '', 'Finish Store', '', 'Dhaka Store', '', 'Grand Total', ''];
+            r5.height = 26;
+            ws.mergeCells('A5:A6');
+            ws.mergeCells('B5:D5');
+            ws.mergeCells('E5:F5');
+            ws.mergeCells('G5:H5');
+            ws.mergeCells('I5:J5');
+            ws.mergeCells('K5:L5');
+
+            const r6 = ws.getRow(6);
+            r6.values = ['', 'Order Qty', 'Bill Qty', 'Balance Qty', 'Closing Qty', 'Closing Amt', 'Closing Qty', 'Closing Amt', 'Closing Qty', 'Closing Amt', 'Total Qty', 'Total Amt'];
+            r6.height = 22;
+
+            for (let c = 1; c <= 12; c++) {
+                let bg = colors.info;
+                if (c >= 2 && c <= 3) bg = colors.order;
+                else if (c === 4) bg = colors.balance;
+                else if (c >= 5 && c <= 6) bg = colors.wip;
+                else if (c >= 7 && c <= 8) bg = colors.finish;
+                else if (c >= 9 && c <= 10) bg = colors.dhaka;
+                else if (c >= 11 && c <= 12) bg = colors.total;
+
+                [r5.getCell(c), r6.getCell(c)].forEach(cell => {
+                    cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+                    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+                    cell.border = thinBorder;
+                });
+            }
+            r5.getCell(4).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors.order } };
+
+            let totOrderQ = 0, totBillQ = 0, totBalQ = 0;
+            let totWipQ = 0, totWipA = 0, totFinQ = 0, totFinA = 0, totDhkQ = 0, totDhkA = 0;
+
+            currentExportRows.forEach((r, idx) => {
+                const rowTotQ = r.wipQty + r.finishQty + r.dhakaQty;
+                const rowTotA = r.wipAmt + r.finishAmt + r.dhakaAmt;
+                totOrderQ += r.orderQty;
+                totBillQ += r.billQty;
+                totBalQ += r.balanceQty;
+                totWipQ += r.wipQty; totWipA += r.wipAmt;
+                totFinQ += r.finishQty; totFinA += r.finishAmt;
+                totDhkQ += r.dhakaQty; totDhkA += r.dhakaAmt;
+
+                const dataRow = ws.addRow([
+                    String(r.purpose || ''),
+                    r.orderQty, r.billQty, r.balanceQty,
+                    r.wipQty, r.wipAmt, r.finishQty, r.finishAmt, r.dhakaQty, r.dhakaAmt,
+                    rowTotQ, rowTotA
+                ]);
+                dataRow.height = 20;
+                const isEven = idx % 2 === 1;
+
+                dataRow.eachCell((cell, colNumber) => {
+                    cell.font = { name: 'Calibri', size: 10.5, color: { argb: 'FF1E293B' } };
+                    cell.border = thinBorder;
+                    if (isEven) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+
+                    if (colNumber === 1) {
+                        cell.font = { name: 'Calibri', size: 10.5, bold: true };
+                        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                    } else if (colNumber === 2 || colNumber === 3) {
+                        cell.numFmt = '#,##0.00';
+                        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FF0F766E' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDFA' } };
+                    } else if (colNumber === 4) {
+                        cell.numFmt = '#,##0.00';
+                        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                        cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: 'FFBE123C' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+                    } else {
+                        cell.numFmt = '#,##0.00';
+                        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                        if (colNumber >= 11) {
+                            cell.font = { name: 'Calibri', size: 10.5, bold: true };
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
+                        }
+                    }
+                });
+            });
+
+            const totalRow = ws.addRow([
+                'Grand Total',
+                totOrderQ, totBillQ, totBalQ,
+                totWipQ, totWipA, totFinQ, totFinA, totDhkQ, totDhkA,
+                totWipQ + totFinQ + totDhkQ,
+                totWipA + totFinA + totDhkA
+            ]);
+            totalRow.height = 24;
+            totalRow.eachCell((cell, colNumber) => {
+                cell.font = { name: 'Calibri', size: 11, bold: true };
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCBD5E1' } };
+                cell.border = {
+                    top: { style: 'medium', color: { argb: 'FF475569' } },
+                    bottom: { style: 'double', color: { argb: 'FF475569' } },
+                    left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+                    right: { style: 'thin', color: { argb: 'FF94A3B8' } }
+                };
+                if (colNumber === 1) {
+                    cell.alignment = { vertical: 'middle', horizontal: 'left' };
+                } else {
+                    cell.numFmt = '#,##0.00';
+                    cell.alignment = { vertical: 'middle', horizontal: 'right' };
+                }
+            });
+        }
+
+        ws.addRow([]);
+        const footerRow = ws.addRow([`© ${new Date().getFullYear()} AYESHA ABED FOUNDATION | Copyrights: Shanto Raj Bongshi`]);
+        ws.mergeCells(`A${footerRow.number}:${lastColLetter}${footerRow.number}`);
+        const footerCell = ws.getCell(`A${footerRow.number}`);
+        footerCell.font = { name: 'Calibri', size: 9.5, italic: true, color: { argb: 'FF475569' } };
+        footerCell.alignment = { vertical: 'middle', horizontal: 'right' };
+
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const dateStamp = new Date().toISOString().slice(0, 10);
+        a.download = isDetail 
+            ? `AAF_Detailed_Stock_&_Billing_${dateStamp}.xlsx` 
+            : `AAF_Summary_Stock_&_Billing_${dateStamp}.xlsx`;
+        a.click();
+        window.URL.revokeObjectURL(url);
+    }
+</script>
+
+</body>
+</html>
